@@ -85,13 +85,14 @@ def _edge_specs(target, ctx, entries, imported, forwarding):
         default = dep[DefaultInfo]
         if JavaInfo not in dep:
             continue
-        if label in projections and label not in ordinary:
-            continue
         runtime = _files(dep[JavaInfo].transitive_runtime_jars)
         available = _files(default.files)
         if default.default_runfiles:
             available.update(_files(default.default_runfiles.files))
-        if label in ordinary or all([f in available or f in parent_jars for f in runtime]):
+
+        # A classpath projection and a data edge to the same target together
+        # consume its full JVM view. Forward once and retain child identities.
+        if label in ordinary or label in projections or all([f in available or f in parent_jars for f in runtime]):
             forward_data[label] = True
 
             # Kotlin explicitly adds data.files, including outputs like jdeps
@@ -103,6 +104,8 @@ def _edge_specs(target, ctx, entries, imported, forwarding):
             if extra:
                 entries.append(_entry(dep, extra))
 
+    # A data-only projection may omit runtime jars. RC2 can replace a child
+    # description with one entry on this edge, so name it for that child.
     def data_edge(c, dep):
         default = dep[DefaultInfo]
         parts = [default.files]
@@ -168,6 +171,8 @@ def _edge_specs(target, ctx, entries, imported, forwarding):
         sibling_index.append((excluded, links, roots))
         return sibling_index[0]
 
+    # An opaque Java wrapper exposes its runtime closure without child group
+    # identities. Attribute its remaining contribution to the wrapper label.
     def foreign(c, dep):
         excluded, links, roots = (stdlibs, {}, {}) if KtJvmInfo in dep else kotlin_sibling_inputs()
         parts = [_without(dep[JavaInfo].transitive_runtime_jars, excluded)] if JavaInfo in dep else []

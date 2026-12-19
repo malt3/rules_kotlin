@@ -92,3 +92,23 @@ def _opaque_java_data_impl(ctx):
     ]
 
 opaque_java_data = rule(implementation = _opaque_java_data_impl, attrs = {"jar": attr.label(allow_single_file = True), "extra": attr.label(allow_single_file = True)})
+
+def _child_ownership(ctx):
+    groups = packager.finalize(ctx, ctx.attr.binary[RunfilesGroupIdentityInfo], packager.IDENTITY_OPS, aspect_hints = [])
+    errors = []
+    for child in ctx.attr.children:
+        files = child[JavaInfo].runtime_output_jars if JavaInfo in child else child[DefaultInfo].files.to_list()
+        for f in files:
+            owners = [g.name for g in groups.groups if f in packager.files(g.handle).to_list()]
+            if owners != [child.label]:
+                errors.append("%s expected %s, got %s" % (f, child.label, owners))
+    return [AnalysisTestResultInfo(success = not errors, message = "\n".join(errors))]
+
+child_ownership_test = rule(
+    implementation = _child_ownership,
+    analysis_test = True,
+    attrs = {
+        "binary": attr.label(aspects = [runfiles_groups_identity_aspect]),
+        "children": attr.label_list(allow_files = True),
+    },
+)
