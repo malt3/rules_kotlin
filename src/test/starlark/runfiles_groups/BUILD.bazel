@@ -1,0 +1,409 @@
+load("@rules_java//java:defs.bzl", "java_library")
+load("@rules_runfiles_group//runfiles_group:runfiles_group_analysis_test.bzl", "runfiles_group_analysis_test")
+load("//kotlin:jvm.bzl", "kt_jvm_binary", "kt_jvm_import", "kt_jvm_library", "kt_jvm_test")
+load(":membership.bzl", "edge_membership_test", "linked_data", "membership_test", "opaque_java_data")
+
+linked_data(
+    name = "linked_message",
+    src = "message.txt",
+)
+
+alias(
+    name = "message_alias",
+    actual = ":linked_message",
+)
+
+kt_jvm_library(
+    name = "mixed",
+    srcs = [
+        "Greeting.java",
+        "Library.kt",
+    ],
+    data = [":message_alias"],
+)
+
+kt_jvm_library(
+    name = "compile_only",
+    srcs = ["CompileOnly.kt"],
+    neverlink = True,
+)
+
+java_library(
+    name = "vendor",
+    srcs = ["Vendor.java"],
+)
+
+kt_jvm_import(
+    name = "imported",
+    jar = ":libvendor.jar",
+    srcjar = ":libvendor-src.jar",
+)
+
+kt_jvm_library(
+    name = "forwarding",
+    exports = [":mixed"],
+)
+
+kt_jvm_binary(
+    name = "app",
+    srcs = ["Main.kt"],
+    main_class = "sample.MainKt",
+    deps = [
+        ":compile_only",
+        ":forwarding",
+        ":imported",
+        ":mixed",
+        "@rules_java//java/runfiles",
+    ],
+)
+
+runfiles_group_analysis_test(
+    name = "parity_test",
+    binaries = [":app"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:app",
+    overlapping_group_behavior = "error",
+)
+
+membership_test(
+    name = "membership_test",
+    binary = ":app",
+    compile_only = ":compile_only",
+    data_file = ":message_alias",
+    imported = ":imported",
+    library = ":mixed",
+)
+
+kt_jvm_test(
+    name = "runtime_test",
+    srcs = ["Main.kt"],
+    main_class = "sample.MainKt",
+    test_class = "sample.MainKt",
+    deps = [
+        ":imported",
+        ":mixed",
+        "@rules_java//java/runfiles",
+    ],
+)
+
+runfiles_group_analysis_test(
+    name = "test_launcher_parity_test",
+    binaries = [":runtime_test"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:runtime_test",
+    overlapping_group_behavior = "error",
+)
+
+java_library(
+    name = "edge_runtime",
+    srcs = ["EdgeRuntime.java"],
+)
+
+kt_jvm_import(
+    name = "edge_imported",
+    jar = ":libvendor.jar",
+    srcjar = ":libvendor-src.jar",
+    runtime_deps = [":edge_runtime"],
+)
+
+# The runtime classpath contains libedge_runtime.jar. Default outputs instead include
+# edge_library.jar and its jdeps, and default runfiles carry message.txt.
+kt_jvm_library(
+    name = "edge_library",
+    data = ["message.txt"],
+    exports = [":edge_imported"],
+)
+
+java_library(
+    name = "wrapper_jar",
+    srcs = ["Greeting.java"],
+)
+
+kt_jvm_import(
+    name = "exported_import",
+    jar = ":libwrapper_jar.jar",
+    srcjar = ":libwrapper_jar-src.jar",
+    exports = [":edge_library"],
+)
+
+kt_jvm_binary(
+    name = "classpath_only",
+    srcs = ["Edge.kt"],
+    associates = [":edge_library"],
+    main_class = "sample.EdgeKt",
+)
+
+runfiles_group_analysis_test(
+    name = "classpath_only_parity_test",
+    binaries = [":classpath_only"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:classpath_only",
+    overlapping_group_behavior = "error",
+)
+
+kt_jvm_binary(
+    name = "data_only",
+    srcs = ["Edge.kt"],
+    data = [":edge_library"],
+    main_class = "sample.EdgeKt",
+)
+
+runfiles_group_analysis_test(
+    name = "data_only_parity_test",
+    binaries = [":data_only"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:data_only",
+    overlapping_group_behavior = "error",
+)
+
+kt_jvm_binary(
+    name = "both",
+    srcs = ["Edge.kt"],
+    associates = [":edge_library"],
+    data = [":edge_library"],
+    main_class = "sample.EdgeKt",
+)
+
+runfiles_group_analysis_test(
+    name = "both_parity_test",
+    binaries = [":both"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:both",
+    overlapping_group_behavior = "error",
+)
+
+kt_jvm_binary(
+    name = "import_export",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    runtime_deps = [":exported_import"],
+)
+
+runfiles_group_analysis_test(
+    name = "import_export_parity_test",
+    binaries = [":import_export"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:import_export",
+    overlapping_group_behavior = "error",
+)
+
+edge_membership_test(
+    name = "both_membership_test",
+    binary = ":both",
+    classpath = True,
+    data_edge = True,
+    dependency = ":edge_library",
+)
+
+edge_membership_test(
+    name = "classpath_only_membership_test",
+    binary = ":classpath_only",
+    classpath = True,
+    data_edge = False,
+    dependency = ":edge_library",
+)
+
+edge_membership_test(
+    name = "data_only_membership_test",
+    binary = ":data_only",
+    classpath = False,
+    data_edge = True,
+    dependency = ":edge_library",
+)
+
+edge_membership_test(
+    name = "import_export_membership_test",
+    binary = ":import_export",
+    classpath = True,
+    data_edge = False,
+    dependency = ":edge_library",
+)
+
+# Compiled Kotlin associates carry the standard library on their classpath.
+# The consuming binary also merges its stdlib toolchain group.
+kt_jvm_binary(
+    name = "compiled_associate",
+    srcs = ["Edge.kt"],
+    associates = [":mixed"],
+    data = [":mixed"],
+    main_class = "sample.EdgeKt",
+)
+
+runfiles_group_analysis_test(
+    name = "compiled_associate_parity_test",
+    binaries = [":compiled_associate"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:compiled_associate",
+    overlapping_group_behavior = "error",
+)
+
+kt_jvm_library(
+    name = "classpath_arm",
+    srcs = ["CompileOnly.kt"],
+    associates = [":edge_library"],
+)
+
+kt_jvm_library(
+    name = "data_arm",
+    srcs = [
+        "Greeting.java",
+        "Library.kt",
+    ],
+    data = [":edge_library"],
+)
+
+kt_jvm_binary(
+    name = "diamond_app",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    deps = [
+        ":classpath_arm",
+        ":data_arm",
+    ],
+)
+
+runfiles_group_analysis_test(
+    name = "diamond_parity_test",
+    binaries = [":diamond_app"],
+    expected_executable_group = "@@//src/test/starlark/runfiles_groups:diamond_app",
+    overlapping_group_behavior = "error",
+)
+
+edge_membership_test(
+    name = "diamond_membership_test",
+    binary = ":diamond_app",
+    classpath = True,
+    data_edge = True,
+    dependency = ":edge_library",
+)
+
+# A runnable used as data brings its own launcher, toolchain and JVM groups.
+kt_jvm_binary(
+    name = "nested_guest",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+)
+
+java_library(
+    name = "mixed_wrapper",
+    exports = [":mixed"],
+)
+
+kt_jvm_binary(
+    name = "nested_host",
+    srcs = ["Edge.kt"],
+    data = [
+        ":mixed",
+        ":nested_guest",
+    ],
+    main_class = "sample.EdgeKt",
+    runtime_deps = [":mixed_wrapper"],
+    deps = [":mixed"],
+)
+
+runfiles_group_analysis_test(
+    name = "nested_host_parity_test",
+    binaries = [":nested_host"],
+    overlapping_group_behavior = "error",
+)
+
+opaque_java_data(
+    name = "opaque_data",
+    extra = "message.txt",
+    jar = ":libvendor.jar",
+)
+
+kt_jvm_binary(
+    name = "opaque_host",
+    srcs = ["Edge.kt"],
+    data = [":opaque_data"],
+    main_class = "sample.EdgeKt",
+)
+
+runfiles_group_analysis_test(
+    name = "opaque_host_parity_test",
+    binaries = [":opaque_host"],
+    overlapping_group_behavior = "error",
+)
+
+# Both dependencies propagate linked_message, but only mixed has runtime jars.
+kt_jvm_library(
+    name = "never_with_data",
+    srcs = ["CompileOnly.kt"],
+    neverlink = True,
+    deps = [":mixed"],
+)
+
+kt_jvm_binary(
+    name = "shared_neverlink_data",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    deps = [
+        ":mixed",
+        ":never_with_data",
+    ],
+)
+
+runfiles_group_analysis_test(
+    name = "shared_neverlink_data_test",
+    binaries = [":shared_neverlink_data"],
+    overlapping_group_behavior = "error",
+)
+
+# An import has no Kotlin toolchain, but the compiled library it projects
+# contributes implicit runtime jars also supplied by the executable's toolchain.
+kt_jvm_import(
+    name = "import_compiled_export",
+    jar = ":libvendor.jar",
+    exports = [":mixed"],
+)
+
+kt_jvm_import(
+    name = "import_compiled_runtime",
+    jar = ":libvendor.jar",
+    runtime_deps = [":mixed"],
+)
+
+kt_jvm_binary(
+    name = "compiled_export_app",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    deps = [":import_compiled_export"],
+)
+
+kt_jvm_binary(
+    name = "compiled_runtime_app",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    deps = [":import_compiled_runtime"],
+)
+
+runfiles_group_analysis_test(
+    name = "compiled_imports_test",
+    binaries = [
+        ":compiled_export_app",
+        ":compiled_runtime_app",
+    ],
+    overlapping_group_behavior = "error",
+)
+
+kt_jvm_library(
+    name = "compiled_deep",
+    srcs = ["CompileOnly.kt"],
+    deps = [":mixed"],
+)
+
+kt_jvm_library(
+    name = "associate_deep",
+    srcs = ["Edge.kt"],
+    associates = [":compiled_deep"],
+)
+
+kt_jvm_binary(
+    name = "compiled_diamond",
+    srcs = ["Edge.kt"],
+    main_class = "sample.EdgeKt",
+    deps = [
+        ":associate_deep",
+        ":compiled_deep",
+    ],
+)
+
+runfiles_group_analysis_test(
+    name = "compiled_diamond_test",
+    binaries = [":compiled_diamond"],
+    overlapping_group_behavior = "error",
+)
