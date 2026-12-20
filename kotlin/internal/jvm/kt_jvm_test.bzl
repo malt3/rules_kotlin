@@ -181,7 +181,11 @@ Setup a simple kotlin_test.
 * The kotlin test library is not added implicitly, it is available with the label
 `@rules_kotlin//kotlin/compiler:kotlin-test`.
 """,
-    attrs = _ATTRS,
+    attrs = dict(
+        _ATTRS,
+        _aspect_rule_hints = attr.label_list(default = ["//kotlin/internal/jvm:jvm_describer", "//kotlin:kt_toolchain_type", "@bazel_tools//tools/jdk:runtime_toolchain_type"]),
+        _runfiles_group_attrs = attr.string_list(default = ["associates", "data", "deps", "runtime_deps"]),
+    ),
     executable = True,
     outputs = _COMMON_OUTPUTS,
     test = True,

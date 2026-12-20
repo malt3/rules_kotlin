@@ -1239,6 +1239,7 @@ def _run_remaining_compile(prep, kapt_result, ksp_result):
             srcs = ctx.files.srcs,
             module_name = compile_deps.module_name,
             module_jars = compile_deps.associate_jars,
+            implicit_runtime = [] if getattr(ctx.attr, "neverlink", False) else getattr(toolchains.kt, "jvm_runtime", []),
             language_version = toolchains.kt.api_version,
             exported_compiler_plugins = _collect_plugins_for_export(
                 getattr(ctx.attr, "exported_compiler_plugins", []),
