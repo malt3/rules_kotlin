@@ -134,7 +134,11 @@ depends.
 **Note:** This rule does not have all of the features found in [`java_binary`](https://docs.bazel.build/versions/master/be/java.html#java_binary).
 It is appropriate for building workspace utilities. `java_binary` should be preferred for release artefacts.
 """,
-    attrs = _ATTRS,
+    attrs = dict(
+        _ATTRS,
+        _aspect_rule_hints = attr.label_list(default = ["//kotlin/internal/jvm:jvm_describer", "//kotlin:kt_toolchain_type", "@bazel_tools//tools/jdk:runtime_toolchain_type"]),
+        _runfiles_group_attrs = attr.string_list(default = ["data", "deps", "runtime_deps"]),
+    ),
     executable = True,
     outputs = _COMMON_OUTPUTS,
     toolchains = _COMMON_TOOLCHAINS + _RUNNABLE_COMMON_TOOLCHAINS,
