@@ -99,6 +99,7 @@ def _kotlin_toolchain_impl(ctx):
         ksp2 = ctx.attr.ksp2,
         ksp2_invoker = ctx.attr.ksp2_invoker,
         kotlin_home = ctx.attr.kotlin_home,
+        jvm_runtime = ctx.attr.jvm_runtime,
         jvm_stdlibs = java_common.merge(compile_time_providers + runtime_providers),
         jvm_emit_jdeps = ctx.attr._jvm_emit_jdeps[BuildSettingInfo].value,
         execution_requirements = {
@@ -143,6 +144,8 @@ _kt_toolchain = rule(
     doc = """The kotlin toolchain. This should not be created directly `define_kt_toolchain` should be used. The
     rules themselves define the toolchain using that macro.""",
     attrs = {
+        "_aspect_rule_hints": attr.label_list(default = ["//kotlin/internal/jvm:stdlib_describer"]),
+        "_runfiles_group_attrs": attr.string_list(default = []),
         "api_version": attr.string(
             doc = "this is the -api_version flag [see](https://kotlinlang.org/docs/reference/compatibility.html).",
             default = "2.5",

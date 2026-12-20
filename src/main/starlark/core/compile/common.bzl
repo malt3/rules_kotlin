@@ -50,6 +50,7 @@ KtJvmInfo = provider(
         "annotation_processing": "Generated annotation processing jars. [intellij-aspect]",
         "exported_compiler_plugins": "compiler plugins to be invoked by targets depending on this.",
         "language_version": "version of kotlin used. [intellij-aspect]",
+        "implicit_runtime": "Runtime dependencies supplied by the Kotlin toolchain.",
         "module_jars": "Jars comprising the module (logical compilation unit), a.k.a. associates",
         "module_name": "the module name",
         "outputs": "output jars produced by this rule. [intelij-aspect]",

@@ -14,6 +14,17 @@ load("@bazel_skylib//:bzl_library.bzl", "bzl_library")
 # See the License for the specific language governing permissions and
 # limitations under the License.
 load("//src/main/starlark/release:packager.bzl", "release_archive")
+load(":runfiles_groups.bzl", "jvm_describer", "stdlib_describer")
+
+jvm_describer(
+    name = "jvm_describer",
+    visibility = ["//visibility:public"],
+)
+
+stdlib_describer(
+    name = "stdlib_describer",
+    visibility = ["//visibility:public"],
+)
 
 exports_files([
     "kotlin-compiler-embeddable-reshade.jarjar",
@@ -42,5 +53,6 @@ bzl_library(
         "@bazel_skylib//lib:structs",
         "@bazel_skylib//rules:common_settings",
         "@rules_java//java:rules",
+        "@rules_runfiles_group//runfiles_group:describe",
     ],
 )
