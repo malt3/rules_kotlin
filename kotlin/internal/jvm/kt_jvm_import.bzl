@@ -200,7 +200,11 @@ kt_jvm_import(
 )
 ```
 """,
-    attrs = _ATTRS,
+    attrs = dict(
+        _ATTRS,
+        _aspect_rule_hints = attr.label_list(default = ["//kotlin/internal/jvm:jvm_describer"]),
+        _runfiles_group_attrs = attr.string_list(default = ["deps"]),
+    ),
     implementation = kt_jvm_import_impl,
     provides = [JavaInfo, _KtJvmInfo],
 )

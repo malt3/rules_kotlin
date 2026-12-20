@@ -143,6 +143,8 @@ _kt_toolchain = rule(
     doc = """The kotlin toolchain. This should not be created directly `define_kt_toolchain` should be used. The
     rules themselves define the toolchain using that macro.""",
     attrs = {
+        "_aspect_rule_hints": attr.label_list(default = ["//kotlin/internal/jvm:stdlib_describer"]),
+        "_runfiles_group_attrs": attr.string_list(default = []),
         "api_version": attr.string(
             doc = "this is the -api_version flag [see](https://kotlinlang.org/docs/reference/compatibility.html).",
             default = "2.5",

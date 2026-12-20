@@ -94,7 +94,11 @@ def kt_jvm_library_impl(ctx):
 
 kt_jvm_library = rule(
     doc = """This rule compiles and links Kotlin and Java sources into a .jar file.""",
-    attrs = _ATTRS,
+    attrs = dict(
+        _ATTRS,
+        _aspect_rule_hints = attr.label_list(default = ["//kotlin/internal/jvm:jvm_describer", "//kotlin:kt_toolchain_type"]),
+        _runfiles_group_attrs = attr.string_list(default = ["data", "deps", "runtime_deps", "exports"]),
+    ),
     outputs = _COMMON_OUTPUTS,
     toolchains = _COMMON_TOOLCHAINS,
     fragments = ["java"],  # Required fragments of the target configuration
